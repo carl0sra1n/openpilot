@@ -20,7 +20,10 @@ saludos. El descubrimiento también funciona cuando el Civic cambia de IP.
 
 Colocar los mosaicos en `/data/hu_dash/tiles`. El feed lee `IsMetric` y,
 cuando `liveMapDataSP` está vigente, envía la calle y el límite de velocidad
-publicado por mapd. Consume `/data/hu_dash/navigation.json` cuando existe.
+publicado por mapd. Para `gpsLocation` de Qualcomm, el lector acepta un fix
+vigente con `hasFix` cuando el productor deja la precisión horizontal en cero.
+Si el auto está detenido y todavía no hay rumbo utilizable, abre el mapa con el
+norte arriba hasta disponer de un rumbo. Consume `/data/hu_dash/navigation.json` cuando existe.
 
 ## Ejecución manual para diagnóstico
 

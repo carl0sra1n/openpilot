@@ -20,6 +20,10 @@ SERVICES = ("gpsLocationExternal", "gpsLocation", "deviceMotion",
 GPS_SERVICES = ("gpsLocationExternal", "gpsLocation")
 
 
+def qcom_fix(service, gps):
+  return service == "gpsLocation" and str(gps.source) == "qcomdiag"
+
+
 def finite(value):
   return isinstance(value, (float, int)) and math.isfinite(value)
 
@@ -110,10 +114,13 @@ class NrdrReader:
       if not self.fresh(service, now, 2_000_000_000):
         continue
       gps = self.sm[service]
+      is_qcom = qcom_fix(service, gps)
+      accuracy = gps.horizontalAccuracy
+      # nrdr's Qualcomm producer leaves horizontalAccuracy at the schema default of zero.
       if (gps.hasFix and finite(gps.latitude) and finite(gps.longitude)
           and abs(gps.latitude) <= 90 and abs(gps.longitude) <= 180
-          and finite(gps.horizontalAccuracy) and 0 < gps.horizontalAccuracy <= 100):
-        fixes.append((self.sm.logMonoTime[service], gps))
+          and finite(accuracy) and (0 < accuracy <= 100 or is_qcom and accuracy == 0)):
+        fixes.append((self.sm.logMonoTime[service], gps, is_qcom))
     return max(fixes, key=lambda fix: fix[0], default=None)
 
   def __call__(self):
@@ -131,12 +138,17 @@ class NrdrReader:
     fix = self.gps(now)
     position = None
     if fix is not None:
-      stamp, gps = fix
+      stamp, gps, is_qcom = fix
       bearing = gps.bearingDeg
       bearing_acc = getattr(gps, "bearingAccuracyDeg", 0)
       if not (finite(bearing) and 0 <= bearing < 360 and finite(bearing_acc) and 0 <= bearing_acc < 180):
         bearing = None
       heading = self.heading(bearing, speed, yaw, now)
+      if heading is None and is_qcom and car is not None and finite(car.vEgo) and speed <= 0.1:
+        # Let the parked map open north-up before Qualcomm reports a usable course.
+        # Leave the heading filter unseeded so the first measured course takes over.
+        heading = 0.
+        yaw = 0.
       if heading is not None:
         position = (stamp, float(gps.latitude), float(gps.longitude), heading)
     navigation = self.navigation.read()

@@ -82,6 +82,44 @@ class PortsTest(unittest.TestCase):
     feed.receive(101.)
     self.assertEqual(feed.peer, ("192.168.1.27", 47312))
 
+  def test_qcom_pose_with_unreported_horizontal_accuracy(self):
+    now = 100_000_000_000
+    messages = Messages(now)
+    messages.seen["gpsLocationExternal"] = False
+    messages.seen["gpsLocation"] = messages.valid["gpsLocation"] = True
+    gps = Record(source="qcomdiag", hasFix=True, latitude=24.81, longitude=-107.39,
+                 bearingDeg=42., bearingAccuracyDeg=180., horizontalAccuracy=0.)
+    messages.data["gpsLocation"] = gps
+    car = messages.data["carState"]
+    reader = NrdrReader(messages, clock_ns=lambda: now)
+
+    self.assertIsNone(reader()["fix"])  # No measured heading while moving.
+    car.vEgo = 0.
+    sock = Socket()
+    peer = ("192.168.1.27", 47312)
+    sock.received.append((b'{"v":1,"t":"h"}', peer))
+    feed = HeadUnitFeed(read=reader, sock=sock, broadcasts=lambda: [],
+                        clock=lambda: now / 1e9, clock_ns=lambda: now)
+    feed.tick()
+    pose = next(msg for msg, address in sock.sent if address == peer and msg["t"] == "p")
+    self.assertEqual((pose["lat"], pose["lon"], pose["hdg"], pose["spd"]), (24.81, -107.39, 0., 0.))
+    self.assertIsNone(reader.heading.heading)
+
+    gps.bearingAccuracyDeg = 5.
+    self.assertEqual(reader()["fix"][3], 42.)
+    car.vEgo = 12.
+    self.assertEqual(reader()["fix"][3], 42.)
+
+    gps.horizontalAccuracy = 101.
+    self.assertIsNone(reader()["fix"])
+    gps.horizontalAccuracy = 0.
+    gps.source = "ublox"
+    self.assertIsNone(reader()["fix"])
+    gps.source = "qcomdiag"
+    messages.logMonoTime["gpsLocation"] = now - 3_000_000_000
+    self.assertIsNone(reader()["fix"])
+    feed.close()
+
   def test_nrdr_to_aaroad(self):
     now = [100.]
     sim = Socket()
