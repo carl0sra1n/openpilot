@@ -12,9 +12,9 @@ import time
 
 from .hu_feed import HeadUnitFeed, HeadingFilter, mode_of, route_of
 from .road_tiles import road_tile_version
-from .settings import DATA_DIR, configured_peer
 from .traffic_tiles import TrafficTiles
 
+DATA_DIR = Path("/data/hu_dash")
 SERVICES = ("gpsLocationExternal", "gpsLocation", "deviceMotion",
             "carState", "carControl", "selfdriveState", "liveMapDataSP")
 GPS_SERVICES = ("gpsLocationExternal", "gpsLocation")
@@ -182,13 +182,10 @@ def local_tiles(directory):
 
 
 def main():
-  """Manager entry point. A configured Civic IP enables the process."""
+  """Manager entry point. The Civic discovers the feed on the local network."""
   from openpilot.common.params import Params
 
-  peer = configured_peer()
-  if peer is None:
-    return
-  run(peer, DATA_DIR / "tiles", DATA_DIR / "navigation.json", None, Params().get_bool("IsMetric"))
+  run(None, DATA_DIR / "tiles", DATA_DIR / "navigation.json", None, Params().get_bool("IsMetric"))
 
 
 def run(peer, tiles_dir, navigation, media, metric):

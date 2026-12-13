@@ -9,8 +9,6 @@ from openpilot.common.hardware import PC, COMMA_HARDWARE
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess, RestartingPythonProcess
 from openpilot.common.hardware.hw import Paths
 
-from openpilot.tools.hu_dash.settings import configured_peer
-
 from openpilot.sunnypilot import jetlink_adapter
 from openpilot.sunnypilot.mapd.mapd_manager import MAPD_PATH
 
@@ -93,10 +91,6 @@ def is_tinygrad_model(started, params, CP: car.CarParams) -> bool:
 def is_stock_model(started, params, CP: car.CarParams) -> bool:
   """Check if the active model runner is stock."""
   return bool(get_active_model_runner(params, not started) == custom.ModelManagerSP.Runner.stock)
-
-def hu_dash_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return bool(iscar(started, params, CP) and configured_peer())
-
 
 def mapd_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
   return bool(os.path.exists(Paths.mapd_root()))
@@ -183,7 +177,7 @@ procs += [
 
   PythonProcess("nrdr_remoted", "openpilot.system.manager.nrdr_remoted", only_offroad),
 
-  PythonProcess("hu_dash", "openpilot.tools.hu_dash.run_feed", hu_dash_ready, enabled=not PC),
+  PythonProcess("hu_dash", "openpilot.tools.hu_dash.run_feed", always_run, enabled=COMMA_HARDWARE),
 
   # mapd
   NativeProcess("mapd", Paths.mapd_root(), ["bash", "-c", f"{MAPD_PATH} > /dev/null 2>&1"], mapd_ready),

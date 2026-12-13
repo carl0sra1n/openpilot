@@ -11,7 +11,6 @@ from .hu_feed import HeadUnitFeed, cover_id
 from .import_htile import convert
 from .road_tiles import TileKey, decode_road_tile, world_xy
 from .run_feed import NrdrReader, local_tiles
-from .settings import configured_peer
 from .traffic_tiles import decode_traffic_payload, encode_traffic_tile
 
 
@@ -72,14 +71,16 @@ class Traffic:
 
 
 class PortsTest(unittest.TestCase):
-  def test_managed_peer(self):
-    with TemporaryDirectory() as temp:
-      peer_file = Path(temp) / "peer"
-      self.assertIsNone(configured_peer(peer_file))
-      peer_file.write_text("invalid")
-      self.assertIsNone(configured_peer(peer_file))
-      peer_file.write_text("192.168.1.27\n")
-      self.assertEqual(configured_peer(peer_file), "192.168.1.27")
+  def test_optional_peer_filter(self):
+    sim = Socket()
+    feed = HeadUnitFeed(read=dict, sock=sim, peer_ip="192.168.1.27")
+    hello = b'{"v":1,"t":"h"}'
+    sim.received.append((hello, ("192.168.1.55", 47312)))
+    feed.receive(100.)
+    self.assertIsNone(feed.peer)
+    sim.received.append((hello, ("192.168.1.27", 47312)))
+    feed.receive(101.)
+    self.assertEqual(feed.peer, ("192.168.1.27", 47312))
 
   def test_nrdr_to_aaroad(self):
     now = [100.]
@@ -106,12 +107,12 @@ class PortsTest(unittest.TestCase):
       reader = NrdrReader(Messages(int(now[0] * 1e9)), nav, media, clock_ns=lambda: int(now[0] * 1e9))
       feed = HeadUnitFeed(read=reader, sock=sim, broadcasts=lambda: ["192.168.1.255"],
                           tiles=local_tiles(root / "tiles"), clock=lambda: now[0],
-                          clock_ns=lambda: int(now[0] * 1e9), peer_ip=peer[0], traffic=Traffic(),
+                          clock_ns=lambda: int(now[0] * 1e9), traffic=Traffic(),
                           cover=lambda url: b"cover fixture")
       hello = json.dumps({"v": 1, "t": "h", "rt": 6, "tq": 1, "have": []}).encode()
-      sim.received.append((hello, other))
       self.assertTrue(feed.tick())
-      self.assertEqual({msg["t"] for msg, _ in sim.sent}, {"b"})
+      self.assertEqual([(msg["t"], address) for msg, address in sim.sent],
+                       [("b", ("192.168.1.255", 47312))])
       sim.received.append((hello, peer))
       self.assertFalse(feed.tick())
       packets = {msg["t"]: msg for msg, address in sim.sent if address == peer}
@@ -136,6 +137,10 @@ class PortsTest(unittest.TestCase):
       now[0] += 6
       self.assertTrue(feed.tick())
       self.assertIsNone(feed.peer)
+      sim.received.append((hello, other))
+      self.assertFalse(feed.tick())
+      self.assertEqual(feed.peer, other)
+      self.assertTrue(any(msg["t"] == "s" and address == other for msg, address in sim.sent))
       feed.close()
 
 

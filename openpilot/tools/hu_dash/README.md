@@ -13,22 +13,24 @@ El conversor acepta HTL1 y HTL2 y genera `x/y.sprt` a zoom 14. Conserva geometr�
 
 ## Arranque administrado en el comma
 
-Durante una instalación autorizada, colocar la IPv4 del Civic en `/data/hu_dash/peer`
-y los mosaicos en `/data/hu_dash/tiles`. El proceso se activa onroad con un vehículo
-real y un archivo `peer` válido. Lee `IsMetric` y, cuando `liveMapDataSP` está
-vigente, envía la calle y el límite de velocidad publicado por mapd. Si el archivo
-`peer` cambia, el proceso debe volver a arrancar para usar la nueva dirección.
-El proceso supervisado consume `/data/hu_dash/navigation.json` cuando existe.
+El manager inicia el feed automáticamente en el comma. Anuncia el puerto UDP 47312
+por broadcast en la red local. Al abrir la vista de Honda Hack, aaroad responde
+desde su propia dirección y el feed le envía los datos mientras siga enviando
+saludos. El descubrimiento también funciona cuando el Civic cambia de IP.
+
+Colocar los mosaicos en `/data/hu_dash/tiles`. El feed lee `IsMetric` y,
+cuando `liveMapDataSP` está vigente, envía la calle y el límite de velocidad
+publicado por mapd. Consume `/data/hu_dash/navigation.json` cuando existe.
 
 ## Ejecución manual para diagnóstico
 
 Con el Civic y el comma en la misma Wi‑Fi, y desde el checkout en el comma:
 
 ```sh
-python3 -m openpilot.tools.hu_dash.run_feed --peer 192.168.1.27 --tiles-dir /ruta/a/sprt
+python3 -m openpilot.tools.hu_dash.run_feed --tiles-dir /ruta/a/sprt
 ```
 
-`--peer` vincula el feed a la IP del HU. El emisor usa UDP 47312 y detiene el envío de datos cuando el receptor deja de saludar. La página personalizada de Honda Hack debe estar abierta para que el APK solicite el feed y dibuje el mapa. La marcha, la dirección y el freno se leen de nrdr para la representación. El proceso no usa el canal de Android Auto. `MAPBOX_ACCESS_TOKEN` habilita el proveedor opcional de tráfico; no es necesario para los mosaicos locales.
+`--peer` permite filtrar por una IP concreta durante el diagnóstico. El emisor usa UDP 47312 y detiene el envío de datos cuando el receptor deja de saludar. La página personalizada de Honda Hack debe estar abierta para que el APK solicite el feed y dibuje el mapa. La marcha, la dirección y el freno se leen de nrdr para la representación. El proceso no usa el canal de Android Auto. `MAPBOX_ACCESS_TOKEN` habilita el proveedor opcional de tráfico; no es necesario para los mosaicos locales.
 
 ## Entradas opcionales de ruta y música
 
